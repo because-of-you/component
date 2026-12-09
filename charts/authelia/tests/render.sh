@@ -25,13 +25,17 @@ if grep -Fq 'kind: Secret' "$rendered"; then
   exit 1
 fi
 grep -Fq 'secretName: authelia-secrets' "$rendered"
-grep -Fq 'image: registry.cn-shenzhen.aliyuncs.com/gravitation/authelia:sha-dca16bc48df5a5e6ee50ed4c360ca80082a87238' "$rendered"
+image="$(awk '$1 == "destination:" { print $2 }' "$repo_root/images/authelia/images.yaml")"
+test -n "$image"
+grep -Fq "image: $image" "$rendered"
 grep -Fq 'AUTHELIA_AUTHENTICATION_BACKEND_WECHAT_STORAGE_ENABLED' "$rendered"
 grep -Fq 'AUTHELIA_WECHAT_APP_ID' "$rendered"
-grep -Fq 'AUTHELIA_WECHAT_APP_SECRET' "$rendered"
-grep -Fq 'AUTHELIA_WECHAT_QR_ENV_VERSION' "$rendered"
 grep -Fq 'key: wechat-app-id' "$rendered"
-grep -Fq 'key: wechat-app-secret' "$rendered"
+grep -Fq 'secretName: wechat-service-secrets' "$rendered"
+grep -Fq 'AUTHELIA_WECHAT_BRIDGE_URL' "$rendered"
+grep -Fq 'http://wechat-service.infra.svc.cluster.local:8080' "$rendered"
+grep -Fq 'AUTHELIA_WECHAT_BRIDGE_KEY_FILE' "$rendered"
+grep -Fq '/secrets/wechat-bridge/authelia-bridge-key' "$rendered"
 if grep -Fq "implementation: 'lldap'" "$rendered"; then
   echo 'WeChat authentication must not render an LDAP backend' >&2
   exit 1
@@ -73,6 +77,8 @@ grep -Fq 'name: "postgresql-auth"' "$rendered"
 grep -Fq 'key: "postgres-password"' "$rendered"
 grep -Fq 'kind: IngressRoute' "$rendered"
 grep -Fq 'Host(`auth.acitrus.cn`)' "$rendered"
+grep -Fq 'PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/groups)|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)' "$rendered"
+grep -Fq 'name: "wechat-service"' "$rendered"
 grep -Fq 'name: default' "$rendered"
 grep -Fq 'namespace: traefik' "$rendered"
 grep -Fq 'kind: Middleware' "$rendered"

@@ -2,7 +2,7 @@ authelia:
   image:
     registry: registry.cn-shenzhen.aliyuncs.com
     repository: gravitation/authelia
-    tag: sha-dca16bc48df5a5e6ee50ed4c360ca80082a87238
+    tag: sha-ecc4482f2acf9731e04192abc187a094f6dbd06f
 
   pod:
     env:
@@ -11,16 +11,12 @@ authelia:
       - name: AUTHELIA_WECHAT_APP_ID
         valueFrom:
           secretKeyRef:
-            name: authelia-secrets
+            name: wechat-service-secrets
             key: wechat-app-id
-      - name: AUTHELIA_WECHAT_APP_SECRET
-        valueFrom:
-          secretKeyRef:
-            name: authelia-secrets
-            key: wechat-app-secret
-      # Use release after the miniapp is published.
-      - name: AUTHELIA_WECHAT_QR_ENV_VERSION
-        value: trial
+      - name: AUTHELIA_WECHAT_BRIDGE_URL
+        value: http://wechat-service.infra.svc.cluster.local:8080
+      - name: AUTHELIA_WECHAT_BRIDGE_KEY_FILE
+        value: /secrets/wechat-bridge/authelia-bridge-key
     resources:
       requests:
         cpu: 50m
@@ -155,6 +151,11 @@ authelia:
   secret:
     existingSecret: authelia-secrets
     additionalSecrets:
+      wechat-service-secrets:
+        path: wechat-bridge
+        items:
+          - key: authelia-bridge-key
+            path: authelia-bridge-key
       authelia-secrets:
         path: oidc
         items:
@@ -174,6 +175,8 @@ databaseBootstrap:
 autheliaIngress:
   enabled: true
   host: auth.acitrus.cn
+  wechatService:
+    enabled: true
   entryPoints:
     - websecure
   tls:

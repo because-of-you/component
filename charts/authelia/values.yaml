@@ -81,6 +81,10 @@ autheliaIngress:
   service:
     name: authelia
     port: 80
+  wechatService:
+    enabled: false
+    name: wechat-service
+    port: 8080
   tls: {}
 
 autheliaForwardAuth:

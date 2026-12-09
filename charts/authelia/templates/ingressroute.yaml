@@ -8,6 +8,15 @@ spec:
   entryPoints:
     {{- toYaml .Values.autheliaIngress.entryPoints | nindent 4 }}
   routes:
+    {{- if .Values.autheliaIngress.wechatService.enabled }}
+    - kind: Rule
+      match: >-
+        Host(`{{ required "autheliaIngress.host is required" .Values.autheliaIngress.host }}`) &&
+        PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/groups)|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)
+      services:
+        - name: {{ .Values.autheliaIngress.wechatService.name | quote }}
+          port: {{ .Values.autheliaIngress.wechatService.port }}
+    {{- end }}
     - kind: Rule
       match: 'Host(`{{ required "autheliaIngress.host is required" .Values.autheliaIngress.host }}`)'
       services:

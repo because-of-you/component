@@ -289,7 +289,7 @@ jobs:
       - name: Wait for Authelia image synchronization
         if: matrix.component == 'authelia'
         env:
-          AUTHELIA_IMAGE: ${{ vars.ALIYUN_ACR_REGISTRY }}/gravitation/authelia:sha-dca16bc48df5a5e6ee50ed4c360ca80082a87238
+          AUTHELIA_IMAGE: ${{ vars.ALIYUN_ACR_REGISTRY }}/gravitation/authelia:sha-ecc4482f2acf9731e04192abc187a094f6dbd06f
         shell: bash
         run: |
           set -euo pipefail
@@ -814,6 +814,12 @@ jobs:
         shell: bash
         run: |
           helm dependency update charts/conduktor-console
+
+      - name: Check WeChat service readiness for Authelia
+        if: matrix.component == 'authelia'
+        shell: bash
+        run: |
+          kubectl -n infra rollout status deployment/wechat-service --timeout=180s
 
       - name: Build Authelia dependencies
         if: matrix.component == 'authelia'
