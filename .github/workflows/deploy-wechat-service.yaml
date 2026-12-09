@@ -5,6 +5,7 @@ on:
     branches: [dev]
     paths:
       - 'charts/wechat-service/**'
+      - '.github/actions/mirror-container-image/**'
       - '.github/workflows/deploy-wechat-service.yaml'
   workflow_dispatch:
     inputs:
