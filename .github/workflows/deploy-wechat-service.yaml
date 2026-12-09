@@ -28,39 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     environment: dev
     steps:
-      - name: Check deployment configuration
-        id: config
-        env:
-          DATABASE_URL: ${{ secrets.WECHAT_DATABASE_URL }}
-          BRIDGE_KEY: ${{ secrets.WECHAT_AUTHELIA_BRIDGE_KEY }}
-          WECHAT_APP_ID: ${{ vars.AUTHELIA_WECHAT_APP_ID }}
-          WECHAT_APP_SECRET: ${{ secrets.AUTHELIA_WECHAT_APP_SECRET }}
-          MYSQL_CA: ${{ secrets.WECHAT_MYSQL_SSL_CA }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$DATABASE_URL" || -z "$BRIDGE_KEY" || -z "$WECHAT_APP_ID" || -z "$WECHAT_APP_SECRET" ]]; then
-            echo 'Set WECHAT_DATABASE_URL and WECHAT_AUTHELIA_BRIDGE_KEY, and confirm the existing WeChat AppID and AppSecret in the dev environment.' >> "$GITHUB_STEP_SUMMARY"
-            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-              exit 1
-            fi
-            exit 0
-          fi
-          if [[ ! "$BRIDGE_KEY" =~ ^[a-f0-9]{64}$ ]]; then
-            echo 'WECHAT_AUTHELIA_BRIDGE_KEY must be a 32-byte lowercase hex secret.' >&2
-            exit 1
-          fi
-          echo 'ready=true' >> "$GITHUB_OUTPUT"
-          if [[ -n "$MYSQL_CA" ]]; then
-            echo 'ca-key=mysql-ca.pem' >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v6
-        if: steps.config.outputs.ready == 'true'
         with:
           persist-credentials: false
 
       - name: Log in to GHCR
-        if: steps.config.outputs.ready == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -68,7 +40,6 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Resolve the source image digest
-        if: steps.config.outputs.ready == 'true'
         id: image
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -101,7 +72,6 @@ jobs:
           echo "tag=digest-${digest#sha256:}" >> "$GITHUB_OUTPUT"
 
       - name: Mirror the runtime image to Aliyun ACR
-        if: steps.config.outputs.ready == 'true'
         uses: ./.github/actions/mirror-container-image
         with:
           source-image: ${{ steps.image.outputs.source }}
@@ -111,12 +81,10 @@ jobs:
           destination-password: ${{ secrets.ALIYUN_ACR_PASSWORD }}
 
       - uses: azure/setup-helm@v4
-        if: steps.config.outputs.ready == 'true'
         with:
           version: v3.19.0
 
       - name: Connect to Tailscale
-        if: steps.config.outputs.ready == 'true'
         uses: tailscale/github-action@v4
         with:
           oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
@@ -125,45 +93,26 @@ jobs:
           ping: ${{ vars.K3S_TAILSCALE_HOST }}
 
       - name: Set Kubernetes context
-        if: steps.config.outputs.ready == 'true'
         uses: azure/k8s-set-context@v5
         with:
           method: kubeconfig
           kubeconfig: ${{ secrets.KUBECONFIG }}
 
-      - name: Sync Kubernetes Secret
-        if: steps.config.outputs.ready == 'true'
-        env:
-          DATABASE_URL: ${{ secrets.WECHAT_DATABASE_URL }}
-          BRIDGE_KEY: ${{ secrets.WECHAT_AUTHELIA_BRIDGE_KEY }}
-          WECHAT_APP_ID: ${{ vars.AUTHELIA_WECHAT_APP_ID }}
-          WECHAT_APP_SECRET: ${{ secrets.AUTHELIA_WECHAT_APP_SECRET }}
-          MYSQL_CA: ${{ secrets.WECHAT_MYSQL_SSL_CA }}
-        run: |
-          set -euo pipefail
-          kubectl create namespace infra --dry-run=client -o yaml | bash .github/scripts/kubectl-apply-retry.sh
-          umask 077
-          credentials="$(mktemp -d)"
-          trap 'rm -rf "$credentials"' EXIT
-          printf '%s' "$DATABASE_URL" > "$credentials/database-url"
-          printf '%s' "$BRIDGE_KEY" > "$credentials/authelia-bridge-key"
-          printf '%s' "$WECHAT_APP_ID" > "$credentials/wechat-app-id"
-          printf '%s' "$WECHAT_APP_SECRET" > "$credentials/wechat-app-secret"
-          if [[ -n "$MYSQL_CA" ]]; then
-            printf '%s' "$MYSQL_CA" > "$credentials/mysql-ca.pem"
-          fi
-          kubectl -n infra create secret generic wechat-service-secrets --from-file="$credentials" --dry-run=client -o yaml \
-            | bash .github/scripts/kubectl-apply-retry.sh
-
       - name: Deploy internal service
-        if: steps.config.outputs.ready == 'true'
         env:
           IMAGE_REPOSITORY: ${{ steps.image.outputs.repository }}
           IMAGE_TAG: ${{ steps.image.outputs.tag }}
-          MYSQL_CA_KEY: ${{ steps.config.outputs.ca-key }}
+          USE_CUSTOM_MYSQL_CA: ${{ vars.WECHAT_MYSQL_USE_CUSTOM_CA }}
         run: |
           set -euo pipefail
-          helm upgrade --install wechat-service ./charts/wechat-service --namespace infra \
+          ca_key=
+          if [[ "$USE_CUSTOM_MYSQL_CA" == 'true' ]]; then
+            ca_key=mysql-ca.pem
+          fi
+          if ! helm upgrade --install wechat-service ./charts/wechat-service --namespace infra \
             --set-string image.repository="$IMAGE_REPOSITORY" --set-string image.tag="$IMAGE_TAG" \
-            --set-string mysql.caSecretKey="$MYSQL_CA_KEY" --atomic --wait --timeout 5m
+            --set-string mysql.caSecretKey="$ca_key" --atomic --wait --timeout 5m; then
+            echo 'If the pod could not start, confirm that the Kubernetes Secret infra/wechat-service-secrets and all required keys exist.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
           kubectl -n infra rollout status deployment/wechat-service --timeout=90s

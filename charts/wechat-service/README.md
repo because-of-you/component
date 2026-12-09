@@ -10,22 +10,35 @@ Chart 创建 `ClusterIP` Service 和 Deployment。小程序公开 API 的 Traefi
 
 在小程序仓库添加 `COMPONENT_DEPLOY_TOKEN` 后，镜像发布成功会自动调用 `component` 的 `Deploy WeChat service` 工作流。凭据只需对 `because-of-you/component` 有 Actions 写权限。也可以在 `component` 手动运行这个工作流，传入小程序 Git SHA 或使用最新开发镜像。工作流按 digest 镜像到阿里云 ACR，再部署到 `infra`。如果 GHCR 包是私有的，在包设置里给 `component` 的 Actions 授予读取访问权。
 
-在 `component` 的 `dev` 环境添加 Secret `WECHAT_DATABASE_URL` 和 `WECHAT_AUTHELIA_BRIDGE_KEY`。若云 MySQL 需要额外的 CA，再加 `WECHAT_MYSQL_SSL_CA`（PEM）。流水线复用现有的 `AUTHELIA_WECHAT_APP_ID` 变量和 `AUTHELIA_WECHAT_APP_SECRET`，以及已有的 ACR 与 Kubernetes 配置。
+流水线向 Kubernetes 提交 Deployment，Pod 通过 `secretKeyRef` 从集群中已有的 `infra/wechat-service-secrets` 取得数据库和微信凭据。GitHub Actions 无需获取这个 Secret 的内容，继续使用现有的 ACR 和 Kubernetes 连接配置。
 
-提交到 `component/dev` 的 Chart 改动也会触发部署。必需的 Secret 未就绪时，提交触发的运行会跳过部署，手动触发会提示缺项。
+提交到 `component/dev` 的 Chart 改动也会触发部署。请先创建 Secret。Secret 或必需键缺失时，Pod 无法启动，Helm 会在等待超时后回滚本次部署。
 
-在目标命名空间准备 `wechat-service-secrets`（可通过 `existingSecret` 修改），包含以下键：
+## 创建 Kubernetes Secret
+
+在 `infra` 命名空间创建类型为 `Opaque` 的 `wechat-service-secrets`，包含以下键。
 
 | 键 | 内容 |
 | --- | --- |
-| `database-url` | 云 MySQL 8.0 数据库的连接地址和专用账号凭据。服务启动时执行迁移。 |
+| `database-url` | `mysql://wechat_service_app:<URL 编码后的密码>@<MySQL 内网域名>:3306/wechat_service`。服务启动时执行迁移。 |
 | `wechat-app-id` | 现有小程序 AppID。 |
 | `wechat-app-secret` | 现有小程序 AppSecret。 |
 | `authelia-bridge-key` | 两端共享的 32 字节随机密钥，使用 64 个小写十六进制字符编码。 |
+| `mysql-ca.pem` | 可选。云数据库的 CA 证书，使用 PEM 格式。配置后将 GitHub `dev` 环境的普通变量 `WECHAT_MYSQL_USE_CUSTOM_CA` 设为 `true`，让 Helm 挂载该文件。 |
 
-如果云数据库使用专用 CA，把 PEM 添加到这个 Secret，并设置 `mysql.caSecretKey` 指向相应键。Rust 服务默认验证 MySQL 主机名和证书。
+可以在集群管理界面填写这些键，或在已有权限的终端执行下面的命令，把文件路径换成凭据文件的位置。命令只读取文件，实际值无需写入命令行或仓库。
 
-准备好 Rust 镜像和 Secret 后，用实际镜像仓库和标签替换变量：
+```sh
+kubectl -n infra create secret generic wechat-service-secrets \
+  --from-file=database-url=/secure/database-url \
+  --from-file=wechat-app-id=/secure/wechat-app-id \
+  --from-file=wechat-app-secret=/secure/wechat-app-secret \
+  --from-file=authelia-bridge-key=/secure/authelia-bridge-key
+```
+
+首次创建 Secret 后，运行 `Deploy WeChat service`。如果只轮换了已有 Secret 中的环境变量值，通过 `kubectl -n infra rollout restart deployment/wechat-service` 让 Pod 重新读取。Rust 服务默认验证 MySQL 主机名和证书。
+
+手动使用 Helm 时，可以通过 `existingSecret` 指定其他 Secret。使用专用 CA 时额外传入 `--set-string mysql.caSecretKey=mysql-ca.pem`。
 
 ```sh
 helm upgrade --install wechat-service ./charts/wechat-service \
