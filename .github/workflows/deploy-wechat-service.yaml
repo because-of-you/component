@@ -5,18 +5,16 @@ on:
     branches: [dev]
     paths:
       - 'charts/wechat-service/**'
-      - '.github/actions/mirror-container-image/**'
       - '.github/workflows/deploy-wechat-service.yaml'
   workflow_dispatch:
     inputs:
       source_sha:
-        description: Miniapp Git commit. Leave empty to deploy the latest WeChat development image.
+        description: Synced miniapp Git commit. Leave empty to deploy the latest WeChat image in ACR.
         type: string
         required: false
 
 permissions:
   contents: read
-  packages: read
   id-token: write
 
 concurrency:
@@ -33,14 +31,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Log in to GHCR
+      - name: Log in to Aliyun ACR for image verification
         uses: docker/login-action@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ${{ vars.ALIYUN_ACR_REGISTRY }}
+          username: ${{ vars.ALIYUN_ACR_USERNAME }}
+          password: ${{ secrets.ALIYUN_ACR_PASSWORD }}
 
-      - name: Resolve the source image digest
+      - name: Wait for the image synchronized to ACR
         id: image
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
@@ -52,34 +50,21 @@ jobs:
             [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'Invalid source commit' >&2; exit 1; }
             tag="sha-$SOURCE_SHA"
           fi
-          source="ghcr.io/because-of-you/wechat-auth-miniapp"
-          digest=
-          for attempt in {1..20}; do
-            if digest="$(docker buildx imagetools inspect "$source:$tag" --format '{{ .Manifest.Digest }}')" \
+          repository="$ACR_REGISTRY/gravitation/wechat-service"
+          for attempt in {1..50}; do
+            if digest="$(docker buildx imagetools inspect "$repository:$tag" --format '{{ .Manifest.Digest }}')" \
               && [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-              break
+              echo "repository=$repository" >> "$GITHUB_OUTPUT"
+              echo "digest=$digest" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
-            digest=
-            if [[ "$attempt" != 20 ]]; then
+            if [[ "$attempt" != 50 ]]; then
+              echo "Waiting for Sync Images to publish $repository:$tag ($attempt/50)"
               sleep 30
             fi
           done
-          if [[ -z "$digest" ]]; then
-            echo "Image $source:$tag is unavailable. Check the source build and GHCR package access." >&2
-            exit 1
-          fi
-          echo "source=${source}@${digest}" >> "$GITHUB_OUTPUT"
-          echo "repository=${ACR_REGISTRY}/gravitation/wechat-service" >> "$GITHUB_OUTPUT"
-          echo "tag=digest-${digest#sha256:}" >> "$GITHUB_OUTPUT"
-
-      - name: Mirror the runtime image to Aliyun ACR
-        uses: ./.github/actions/mirror-container-image
-        with:
-          source-image: ${{ steps.image.outputs.source }}
-          destination-image: ${{ steps.image.outputs.repository }}:${{ steps.image.outputs.tag }}
-          destination-registry: ${{ vars.ALIYUN_ACR_REGISTRY }}
-          destination-username: ${{ vars.ALIYUN_ACR_USERNAME }}
-          destination-password: ${{ secrets.ALIYUN_ACR_PASSWORD }}
+          echo "Image $repository:$tag is unavailable. Run Sync Images for wechat-service and check its result." >&2
+          exit 1
 
       - uses: azure/setup-helm@v4
         with:
@@ -102,7 +87,7 @@ jobs:
       - name: Deploy internal service
         env:
           IMAGE_REPOSITORY: ${{ steps.image.outputs.repository }}
-          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
           USE_CUSTOM_MYSQL_CA: ${{ vars.WECHAT_MYSQL_USE_CUSTOM_CA }}
         run: |
           set -euo pipefail
@@ -111,7 +96,7 @@ jobs:
             ca_key=mysql-ca.pem
           fi
           if ! helm upgrade --install wechat-service ./charts/wechat-service --namespace infra \
-            --set-string image.repository="$IMAGE_REPOSITORY" --set-string image.tag="$IMAGE_TAG" \
+            --set-string image.repository="$IMAGE_REPOSITORY" --set-string image.digest="$IMAGE_DIGEST" \
             --set-string mysql.caSecretKey="$ca_key" --atomic --wait --timeout 5m; then
             echo 'If the pod could not start, confirm that the Kubernetes Secret infra/wechat-service-secrets and all required keys exist.' >> "$GITHUB_STEP_SUMMARY"
             exit 1

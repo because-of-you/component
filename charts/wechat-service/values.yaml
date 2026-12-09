@@ -1,8 +1,9 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/because-of-you/wechat-auth-miniapp
+  repository: registry.cn-shenzhen.aliyuncs.com/gravitation/wechat-service
   tag: wechat-dev
+  digest: ""
   pullPolicy: IfNotPresent
   pullSecrets: []
 

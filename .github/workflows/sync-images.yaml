@@ -16,6 +16,13 @@ on:
         required: true
         default: all
         type: string
+      source_sha:
+        description: Optional miniapp commit when syncing wechat-service
+        type: string
+      deploy_after_sync:
+        description: Start WeChat service deployment after a successful sync
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +52,7 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           CURRENT_SHA: ${{ github.sha }}
           SELECTED_COMPONENT: ${{ inputs.component }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           manifests_file="$(mktemp)"
@@ -90,6 +98,15 @@ jobs:
           fi
 
           matrix="$(ruby .github/scripts/build-image-matrix.rb "${manifests[@]}")"
+          if [[ -n "$SOURCE_SHA" ]]; then
+            if [[ "$SELECTED_COMPONENT" != wechat-service || ! "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+              echo 'source_sha must be a full miniapp commit SHA and is only supported for wechat-service.' >&2
+              exit 1
+            fi
+            matrix="$(jq -c --arg tag "sha-$SOURCE_SHA" '
+              .include[] |= ((.source, .destination) |= sub(":wechat-dev$"; ":" + $tag))
+            ' <<< "$matrix")"
+          fi
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
           echo 'has-images=true' >> "$GITHUB_OUTPUT"
 
@@ -99,6 +116,9 @@ jobs:
     name: ${{ matrix.component }} / ${{ matrix.name }}
     runs-on: ubuntu-latest
     environment: dev
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -106,6 +126,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Log in to GHCR for the WeChat service image
+        if: matrix.component == 'wechat-service'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Mirror image
         if: matrix.source != ''
@@ -116,6 +144,12 @@ jobs:
           destination-registry: ${{ vars.ALIYUN_ACR_REGISTRY }}
           destination-username: ${{ vars.ALIYUN_ACR_USERNAME }}
           destination-password: ${{ secrets.ALIYUN_ACR_PASSWORD }}
+
+      - name: Publish the synced WeChat development tag
+        if: matrix.component == 'wechat-service' && inputs.source_sha != ''
+        env:
+          IMAGE: ${{ matrix.destination }}
+        run: docker buildx imagetools create --tag "${IMAGE%:*}:wechat-dev" "$IMAGE"
 
       - name: Set up Docker Buildx for custom image
         if: matrix.source == ''
@@ -141,3 +175,16 @@ jobs:
           provenance: false
           sbom: false
           tags: ${{ matrix.destination }}
+
+  request-wechat-deployment:
+    needs: sync
+    if: github.ref == 'refs/heads/dev' && github.event_name == 'workflow_dispatch' && inputs.component == 'wechat-service' && inputs.deploy_after_sync
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch WeChat service deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: gh workflow run deploy-wechat-service.yaml --repo "$GITHUB_REPOSITORY" --ref dev -f "source_sha=$SOURCE_SHA"

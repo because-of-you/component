@@ -1,0 +1,6 @@
+component: wechat-service
+
+images:
+  - name: application
+    source: ghcr.io/because-of-you/wechat-auth-miniapp:wechat-dev
+    destination: registry.cn-shenzhen.aliyuncs.com/gravitation/wechat-service:wechat-dev
