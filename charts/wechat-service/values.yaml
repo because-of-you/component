@@ -1,0 +1,24 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/because-of-you/wechat-auth-miniapp
+  tag: wechat-dev
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+existingSecret: wechat-service-secrets
+
+mysql:
+  maxConnections: 10
+  caSecretKey: ""
+
+wechat:
+  qrEnvVersion: trial
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

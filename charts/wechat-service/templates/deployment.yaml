@@ -1,0 +1,109 @@
+{{- $secret := required "existingSecret is required" .Values.existingSecret -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wechat-service
+  labels:
+    app.kubernetes.io/name: wechat-service
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: wechat-service
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: wechat-service
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: wechat-service
+          image: {{ printf "%s:%s" (required "image.repository is required" .Values.image.repository) (required "image.tag is required" .Values.image.tag) | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: BIND_ADDRESS
+              value: "0.0.0.0:8080"
+            - name: MYSQL_MAX_CONNECTIONS
+              value: {{ .Values.mysql.maxConnections | quote }}
+            - name: WECHAT_QR_ENV_VERSION
+              value: {{ .Values.wechat.qrEnvVersion | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: database-url
+            - name: WECHAT_APP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: wechat-app-id
+            - name: WECHAT_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: wechat-app-secret
+            - name: AUTHELIA_BRIDGE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret | quote }}
+                  key: authelia-bridge-key
+            {{- if .Values.mysql.caSecretKey }}
+            - name: MYSQL_SSL_CA
+              value: /etc/wechat-service/mysql/ca.pem
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if .Values.mysql.caSecretKey }}
+          volumeMounts:
+            - name: mysql-ca
+              mountPath: /etc/wechat-service/mysql
+              readOnly: true
+          {{- end }}
+      {{- if .Values.mysql.caSecretKey }}
+      volumes:
+        - name: mysql-ca
+          secret:
+            secretName: {{ $secret | quote }}
+            items:
+              - key: {{ .Values.mysql.caSecretKey | quote }}
+                path: ca.pem
+      {{- end }}

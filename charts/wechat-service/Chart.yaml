@@ -1,0 +1,6 @@
+apiVersion: v2
+name: wechat-service
+description: Internal service for WeChat mini program authentication and attendance
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
