@@ -10,15 +10,15 @@ on:
       - 'charts/redis/**'
       - 'charts/postgresql/**'
       - 'charts/kafka/**'
-      - 'charts/conduktor-gateway/**'
-      - 'charts/conduktor-console/**'
+      # - 'charts/conduktor-gateway/**'
+      # - 'charts/conduktor-console/**'
       - 'charts/lldap/**'
       - 'charts/authelia/**'
       - 'charts/wechat-service/**'
       - 'charts/rustfs/**'
       - 'charts/robustmq/**'
       - 'charts/claude-code-hub/**'
-      - 'charts/cch-plus/**'
+      # - 'charts/cch-plus/**'
       - 'charts/dbx/**'
       - 'charts/service-atlas/**'
       - 'charts/traefik/**'
@@ -27,14 +27,14 @@ on:
       - 'environments/dev/redis/**'
       - 'environments/dev/postgresql/**'
       - 'environments/dev/kafka/**'
-      - 'environments/dev/conduktor-gateway/**'
-      - 'environments/dev/conduktor-console/**'
+      # - 'environments/dev/conduktor-gateway/**'
+      # - 'environments/dev/conduktor-console/**'
       - 'environments/dev/lldap/**'
       - 'environments/dev/authelia/**'
       - 'environments/dev/rustfs/**'
       - 'environments/dev/robustmq/**'
       - 'environments/dev/claude-code-hub/**'
-      - 'environments/dev/cch-plus/**'
+      # - 'environments/dev/cch-plus/**'
       - 'environments/dev/dbx/**'
       - 'environments/dev/service-atlas/**'
       - 'environments/dev/traefik/**'
@@ -58,15 +58,15 @@ on:
           - redis
           - postgresql
           - kafka
-          - conduktor-gateway
-          - conduktor-console
+          # - conduktor-gateway
+          # - conduktor-console
           - lldap
           - authelia
           - wechat-service
           - rustfs
           - robustmq
           - claude-code-hub
-          - cch-plus
+          # - cch-plus
           - dbx
           - service-atlas
           - traefik
@@ -109,16 +109,16 @@ jobs:
               - 'environments/dev/kafka/**'
               - 'environments/dev/values.yaml'
               - 'helmfile.yaml'
-            conduktor-gateway:
-              - 'charts/conduktor-gateway/**'
-              - 'environments/dev/conduktor-gateway/**'
-              - 'environments/dev/values.yaml'
-              - 'helmfile.yaml'
-            conduktor-console:
-              - 'charts/conduktor-console/**'
-              - 'environments/dev/conduktor-console/**'
-              - 'environments/dev/values.yaml'
-              - 'helmfile.yaml'
+            # conduktor-gateway:
+            #   - 'charts/conduktor-gateway/**'
+            #   - 'environments/dev/conduktor-gateway/**'
+            #   - 'environments/dev/values.yaml'
+            #   - 'helmfile.yaml'
+            # conduktor-console:
+            #   - 'charts/conduktor-console/**'
+            #   - 'environments/dev/conduktor-console/**'
+            #   - 'environments/dev/values.yaml'
+            #   - 'helmfile.yaml'
             lldap:
               - 'charts/lldap/**'
               - 'environments/dev/lldap/**'
@@ -150,11 +150,11 @@ jobs:
               - 'environments/dev/claude-code-hub/**'
               - 'environments/dev/values.yaml'
               - 'helmfile.yaml'
-            cch-plus:
-              - 'charts/cch-plus/**'
-              - 'environments/dev/cch-plus/**'
-              - 'environments/dev/values.yaml'
-              - 'helmfile.yaml'
+            # cch-plus:
+            #   - 'charts/cch-plus/**'
+            #   - 'environments/dev/cch-plus/**'
+            #   - 'environments/dev/values.yaml'
+            #   - 'helmfile.yaml'
             dbx:
               - 'charts/dbx/**'
               - 'environments/dev/dbx/**'
