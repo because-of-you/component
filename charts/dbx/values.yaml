@@ -7,7 +7,7 @@ strategy:
 
 image:
   repository: t8y2/dbx
-  tag: "0.6.72"
+  tag: "0.6.79"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
