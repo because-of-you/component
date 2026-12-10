@@ -4,6 +4,15 @@
 
 Chart 创建 `ClusterIP` Service 和 Deployment。`Deploy Dev` 使用 Traefik 暴露 `https://api.acitrus.cn` 下的小程序登录、扫码和考勤 API。小程序的认证历史和 ACL 接口由同域名转发到 Authelia。在微信公众平台将该域名加入 `request` 和 `downloadFile` 合法域名，并用 `VITE_AUTH_API_BASE_URL=https://api.acitrus.cn` 构建小程序。`/internal/` 仅供集群内调用。
 
+Chart 同时创建节假日同步 CronJob，每天北京时间 03:00 更新当年及次年的数据。服务部署新镜像后，首次可手动触发同步，无需等到第二天：
+
+```sh
+kubectl -n infra create job --from=cronjob/wechat-service-holiday-sync wechat-holiday-sync-first
+kubectl -n infra logs -f job/wechat-holiday-sync-first
+```
+
+同步访问 `cdn.jsdelivr.net`，失败时保留数据库中上次成功的数据。
+
 ## 流水线
 
 `wechat-auth-miniapp` 的 `codex/wechat-qr-auth` 分支在 `server/` 变化后运行 MySQL 8.0 测试，并发布 `ghcr.io/because-of-you/wechat-auth-miniapp:sha-<commit>` 和 `:wechat-dev`。
