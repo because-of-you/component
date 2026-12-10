@@ -1,0 +1,28 @@
+{{- with .Values.ingressRoute.host }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: wechat-service
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: >-
+        Host(`{{ . }}`) &&
+        PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/groups)|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)
+      services:
+        - name: wechat-service
+          port: 8080
+    {{- with $.Values.ingressRoute.autheliaService }}
+    - kind: Rule
+      match: 'Host(`{{ $.Values.ingressRoute.host }}`) && (Path(`/api/wechat/authentication-history`) || Path(`/api/wechat/admin/acl`))'
+      services:
+        - name: {{ . | quote }}
+          port: 80
+    {{- end }}
+  tls:
+    store:
+      name: default
+      namespace: traefik
+{{- end }}

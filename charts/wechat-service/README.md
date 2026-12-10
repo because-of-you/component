@@ -2,7 +2,7 @@
 
 将 `wechat-auth-miniapp/server` 部署为集群内部服务。每个命名空间可部署一份。用 `infra` 命名空间部署后，Authelia 的 `wechat.bridge_url` 使用 `http://wechat-service.infra.svc.cluster.local:8080`。扫码结果由 Authelia 在集群内调用 `/internal/authelia/qr/consume` 领取。
 
-Chart 创建 `ClusterIP` Service 和 Deployment。小程序公开 API 的 Traefik 路由在切流量时配置，`/internal/` 仅供集群内调用。
+Chart 创建 `ClusterIP` Service 和 Deployment。`Deploy Dev` 使用 Traefik 暴露 `https://api.acitrus.cn` 下的小程序登录、扫码和考勤 API。小程序的认证历史和 ACL 接口由同域名转发到 Authelia。在微信公众平台将该域名加入 `request` 和 `downloadFile` 合法域名，并用 `VITE_AUTH_API_BASE_URL=https://api.acitrus.cn` 构建小程序。`/internal/` 仅供集群内调用。
 
 ## 流水线
 
@@ -38,7 +38,7 @@ kubectl -n infra create secret generic wechat-service-secrets \
   --from-file=authelia-bridge-key=/secure/authelia-bridge-key
 ```
 
-首次创建 Secret 后，同步镜像并从 `Deploy Dev` 部署 `wechat-service`。如果只轮换了已有 Secret 中的环境变量值，通过 `kubectl -n infra rollout restart deployment/wechat-service` 让 Pod 重新读取。Rust 服务默认验证 MySQL 主机名和证书。
+首次创建 Secret 后，同步镜像并从 `Deploy Dev` 部署 `wechat-service`。如果只轮换了已有 Secret 中的环境变量值，通过 `kubectl -n infra rollout restart deployment/wechat-service` 让 Pod 重新读取。配有 `mysql-ca.pem` 时，Rust 服务默认校验 MySQL 证书和主机名。未配置 CA 时优先使用 TLS，数据库不支持 TLS 时可直接连接。
 
 手动使用 Helm 时，可以通过 `existingSecret` 指定其他 Secret。使用专用 CA 时额外传入 `--set-string mysql.caSecretKey=mysql-ca.pem`。
 

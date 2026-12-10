@@ -900,7 +900,9 @@ jobs:
             helmfile -e dev --selector name=wechat-service sync \
               --set image.repository="$WECHAT_IMAGE_REPOSITORY" \
               --set image.digest="$WECHAT_IMAGE_DIGEST" \
-              --set mysql.caSecretKey="$ca_key"
+              --set mysql.caSecretKey="$ca_key" \
+              --set ingressRoute.host=api.acitrus.cn \
+              --set ingressRoute.autheliaService=authelia
           elif [[ "${{ matrix.component }}" == "cert-manager" ]]; then
             helmfile -e dev --selector component=cert-manager sync
           else

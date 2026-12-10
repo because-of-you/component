@@ -9,6 +9,10 @@ image:
 
 existingSecret: wechat-service-secrets
 
+ingressRoute:
+  host: ""
+  autheliaService: ""
+
 mysql:
   maxConnections: 10
   caSecretKey: ""
