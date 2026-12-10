@@ -40,11 +40,31 @@ begin
             "name" => "application",
             "source" => "ghcr.io/example/application:dev",
             "destination" => "registry.example.com/application:dev",
+            "build_context" => "",
+            "build_file" => "",
+            "build_args" => "",
           },
         ],
       },
       "valid manifest produced unexpected matrix: #{stdout}",
     )
+
+    paused_path = write_manifest(directory, "paused.yaml", <<~YAML)
+      component: paused
+      enabled: false
+      images:
+        - name: application
+          source: ghcr.io/example/paused:dev
+          destination: registry.example.com/paused:dev
+    YAML
+    stdout, stderr, status = run_parser(paused_path)
+    assert(status.success?, "paused manifest failed: #{stderr}")
+    assert(JSON.parse(stdout) == { "include" => [] }, "paused manifest was selected: #{stdout}")
+
+    stdout, stderr, status = run_parser(paused_path, valid_path)
+    assert(status.success?, "mixed manifests failed: #{stderr}")
+    assert(JSON.parse(stdout).fetch("include").map { |entry| entry.fetch("component") } == ["claude-code-hub"],
+           "mixed manifests selected unexpected components: #{stdout}")
 
     invalid_path = write_manifest(directory, "invalid.yaml", <<~YAML)
       component: example

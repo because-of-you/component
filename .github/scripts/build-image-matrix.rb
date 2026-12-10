@@ -30,6 +30,12 @@ begin
     manifest = load_manifest(manifest_path)
     raise "#{manifest_path}: manifest must be a mapping" unless manifest.is_a?(Hash)
 
+    enabled = manifest.fetch("enabled", true)
+    unless enabled == true || enabled == false
+      raise "#{manifest_path}: enabled must be a boolean"
+    end
+    next [] unless enabled
+
     component = require_string(
       manifest["component"] || File.basename(File.dirname(manifest_path)),
       "component",

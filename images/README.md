@@ -21,6 +21,9 @@ Pushing a changed manifest to `dev` runs `Sync Images` for that component only. 
 digests and skips content already present in ACR. It can also be run manually with a component directory name or
 `all`.
 
+Set `enabled: false` in an image manifest to pause synchronization for that component. The setting applies to
+pushes and manual runs, including `all`.
+
 Only the `images.yaml` filename is supported. YAML aliases are rejected. The parser emits JSON only as the
 internal matrix representation required by GitHub Actions.
 

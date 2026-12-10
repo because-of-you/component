@@ -1,4 +1,5 @@
 component: cch-plus
+enabled: false
 
 images:
   # Keep the destination tag in sync with deploy-dev.yaml and environments/dev/cch-plus/values.yaml.

@@ -91,7 +91,7 @@ jobs:
 
           matrix="$(ruby .github/scripts/build-image-matrix.rb "${manifests[@]}")"
           echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
-          echo 'has-images=true' >> "$GITHUB_OUTPUT"
+          echo "has-images=$(jq -r '.include | length > 0' <<< "$matrix")" >> "$GITHUB_OUTPUT"
 
   sync:
     needs: prepare
