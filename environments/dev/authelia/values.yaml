@@ -2,7 +2,7 @@ authelia:
   image:
     registry: registry.cn-shenzhen.aliyuncs.com
     repository: gravitation/authelia
-    tag: sha-ecc4482f2acf9731e04192abc187a094f6dbd06f
+    tag: sha-d3a06d064a99c29df231747c890fc4974d381b06
 
   pod:
     env:

@@ -2,5 +2,5 @@ component: authelia
 
 images:
   - name: application
-    source: ghcr.io/because-of-you/authelia:sha-ecc4482f2acf9731e04192abc187a094f6dbd06f
-    destination: registry.cn-shenzhen.aliyuncs.com/gravitation/authelia:sha-ecc4482f2acf9731e04192abc187a094f6dbd06f
+    source: ghcr.io/because-of-you/authelia:sha-d3a06d064a99c29df231747c890fc4974d381b06
+    destination: registry.cn-shenzhen.aliyuncs.com/gravitation/authelia:sha-d3a06d064a99c29df231747c890fc4974d381b06
