@@ -14,6 +14,7 @@ on:
       - 'charts/conduktor-console/**'
       - 'charts/lldap/**'
       - 'charts/authelia/**'
+      - 'charts/wechat-service/**'
       - 'charts/rustfs/**'
       - 'charts/robustmq/**'
       - 'charts/claude-code-hub/**'
@@ -61,6 +62,7 @@ on:
           - conduktor-console
           - lldap
           - authelia
+          - wechat-service
           - rustfs
           - robustmq
           - claude-code-hub
@@ -126,6 +128,9 @@ jobs:
               - 'charts/authelia/**'
               - 'environments/dev/authelia/**'
               - 'environments/dev/values.yaml'
+              - 'helmfile.yaml'
+            wechat-service:
+              - 'charts/wechat-service/**'
               - 'helmfile.yaml'
             rustfs:
               - 'charts/rustfs/**'
@@ -279,7 +284,7 @@ jobs:
           done
 
       - name: Login to Aliyun ACR for Authelia image verification
-        if: matrix.component == 'authelia'
+        if: matrix.component == 'authelia' || matrix.component == 'wechat-service'
         uses: docker/login-action@v4
         with:
           registry: ${{ vars.ALIYUN_ACR_REGISTRY }}
@@ -302,6 +307,29 @@ jobs:
               exit 1
             fi
             echo "Waiting for Authelia image synchronization ($attempt/50)"
+            sleep 30
+          done
+
+      - name: Wait for WeChat service image synchronization
+        if: matrix.component == 'wechat-service'
+        id: wechat-image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(ruby .github/scripts/build-image-matrix.rb images/wechat-service/images.yaml \
+            | jq -er '.include[] | select(.name == "application") | .destination')"
+          for ((attempt = 1; attempt <= 50; attempt++)); do
+            if digest="$(docker buildx imagetools inspect "$image" --format '{{ .Manifest.Digest }}' 2>/dev/null)" \
+              && [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              echo "repository=${image%:*}" >> "$GITHUB_OUTPUT"
+              echo "digest=$digest" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if (( attempt == 50 )); then
+              echo "WeChat service image was not published by sync-images: $image" >&2
+              exit 1
+            fi
+            echo "Waiting for WeChat service image synchronization ($attempt/50)"
             sleep 30
           done
 
@@ -819,6 +847,7 @@ jobs:
         if: matrix.component == 'authelia'
         shell: bash
         run: |
+          kubectl -n infra wait --for=create deployment/wechat-service --timeout=180s
           kubectl -n infra rollout status deployment/wechat-service --timeout=180s
 
       - name: Build Authelia dependencies
@@ -859,6 +888,9 @@ jobs:
           CCHP_IMAGE_REPOSITORY: ${{ vars.ALIYUN_ACR_REGISTRY }}/gravitation/cch-plus
           # Keep this fixed tag in sync with images/cch-plus/images.yaml.
           CCHP_IMAGE_TAG: dev-1.0.13
+          WECHAT_IMAGE_REPOSITORY: ${{ steps.wechat-image.outputs.repository }}
+          WECHAT_IMAGE_DIGEST: ${{ steps.wechat-image.outputs.digest }}
+          WECHAT_MYSQL_USE_CUSTOM_CA: ${{ vars.WECHAT_MYSQL_USE_CUSTOM_CA }}
         shell: bash
         run: |
           if [[ "${{ matrix.component }}" == "service-atlas" ]]; then
@@ -867,6 +899,15 @@ jobs:
             helmfile -e dev --selector name=cch-plus sync \
               --set image.repository="$CCHP_IMAGE_REPOSITORY" \
               --set image.tag="$CCHP_IMAGE_TAG"
+          elif [[ "${{ matrix.component }}" == "wechat-service" ]]; then
+            ca_key=
+            if [[ "$WECHAT_MYSQL_USE_CUSTOM_CA" == 'true' ]]; then
+              ca_key=mysql-ca.pem
+            fi
+            helmfile -e dev --selector name=wechat-service sync \
+              --set image.repository="$WECHAT_IMAGE_REPOSITORY" \
+              --set image.digest="$WECHAT_IMAGE_DIGEST" \
+              --set mysql.caSecretKey="$ca_key"
           elif [[ "${{ matrix.component }}" == "cert-manager" ]]; then
             helmfile -e dev --selector component=cert-manager sync
           else

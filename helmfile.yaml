@@ -176,6 +176,11 @@ releases:
     values:
       - ./environments/{{ .Environment.Name }}/authelia/values.yaml
 
+  - name: wechat-service
+    namespace: infra
+    createNamespace: true
+    chart: ./charts/wechat-service
+
   - name: rustfs
     namespace: infra
     createNamespace: true

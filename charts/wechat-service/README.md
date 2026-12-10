@@ -8,13 +8,13 @@ Chart 创建 `ClusterIP` Service 和 Deployment。小程序公开 API 的 Traefi
 
 `wechat-auth-miniapp` 的 `codex/wechat-qr-auth` 分支在 `server/` 变化后运行 MySQL 8.0 测试，并发布 `ghcr.io/because-of-you/wechat-auth-miniapp:sha-<commit>` 和 `:wechat-dev`。
 
-在小程序仓库添加 `COMPONENT_DEPLOY_TOKEN` 后，镜像发布成功会调用 `component` 的 `Sync Images`，同步该提交的镜像到阿里云 ACR，确认两个架构后再发起 `Deploy WeChat service`。凭据只需对 `because-of-you/component` 有 Actions 写权限。如果 GHCR 包是私有的，在包设置里给 `component` 的 Actions 授予读取访问权。
+`component` 的 `Sync Images` 根据 `images/wechat-service/images.yaml` 将镜像同步到阿里云 ACR。如果 GHCR 包是私有的，在包设置里给 `component` 的 Actions 授予读取访问权。
 
-手动发布时，在 `component/dev` 运行 `Sync Images` 并选择 `wechat-service`。留空 `source_sha` 会同步 GHCR 上的 `wechat-dev`，填入提交 SHA 会同步对应的 `sha-<commit>` 并更新 ACR 的 `wechat-dev` 标签。可勾选 `deploy_after_sync` 在同步后部署，也可以稍后单独运行 `Deploy WeChat service`。部署从 ACR 查找已同步的镜像，并按其 digest 更新 `infra` 的 Deployment。
+发布新镜像时，在 `component/dev` 运行 `Sync Images`，将 `component` 填为 `wechat-service`。同步完成后，单独运行 `Deploy Dev` 并选择 `wechat-service`。Chart 变更也会触发 `Deploy Dev`。部署从 ACR 查找已同步的镜像，并通过 Helmfile 按镜像 digest 更新 `infra` 的 Deployment。
 
 流水线向 Kubernetes 提交 Deployment，Pod 通过 `secretKeyRef` 从集群中已有的 `infra/wechat-service-secrets` 取得数据库和微信凭据。GitHub Actions 无需获取这个 Secret 的内容，继续使用现有的 ACR 和 Kubernetes 连接配置。
 
-提交到 `component/dev` 的 Chart 改动也会触发部署。请先创建 Secret。Secret 或必需键缺失时，Pod 无法启动，Helm 会在等待超时后回滚本次部署。
+请先创建 Secret。Secret 或必需键缺失时，Pod 无法启动，Helm 会在等待超时后回滚本次部署。
 
 ## 创建 Kubernetes Secret
 
@@ -38,7 +38,7 @@ kubectl -n infra create secret generic wechat-service-secrets \
   --from-file=authelia-bridge-key=/secure/authelia-bridge-key
 ```
 
-首次创建 Secret 后，同步镜像并运行 `Deploy WeChat service`。如果只轮换了已有 Secret 中的环境变量值，通过 `kubectl -n infra rollout restart deployment/wechat-service` 让 Pod 重新读取。Rust 服务默认验证 MySQL 主机名和证书。
+首次创建 Secret 后，同步镜像并从 `Deploy Dev` 部署 `wechat-service`。如果只轮换了已有 Secret 中的环境变量值，通过 `kubectl -n infra rollout restart deployment/wechat-service` 让 Pod 重新读取。Rust 服务默认验证 MySQL 主机名和证书。
 
 手动使用 Helm 时，可以通过 `existingSecret` 指定其他 Secret。使用专用 CA 时额外传入 `--set-string mysql.caSecretKey=mysql-ca.pem`。
 
