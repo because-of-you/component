@@ -13,6 +13,7 @@ authelia:
           secretKeyRef:
             name: wechat-service-secrets
             key: wechat-app-id
+      # The bridge connects to WeChat service when handling requests.
       - name: AUTHELIA_WECHAT_BRIDGE_URL
         value: http://wechat-service.infra.svc.cluster.local:8080
       - name: AUTHELIA_WECHAT_BRIDGE_KEY_FILE

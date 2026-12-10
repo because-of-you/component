@@ -843,13 +843,6 @@ jobs:
         run: |
           helm dependency update charts/conduktor-console
 
-      - name: Check WeChat service readiness for Authelia
-        if: matrix.component == 'authelia'
-        shell: bash
-        run: |
-          kubectl -n infra wait --for=create deployment/wechat-service --timeout=180s
-          kubectl -n infra rollout status deployment/wechat-service --timeout=180s
-
       - name: Build Authelia dependencies
         if: matrix.component == 'authelia'
         shell: bash
