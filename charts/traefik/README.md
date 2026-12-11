@@ -32,11 +32,12 @@ helm upgrade --install traefik oci://ghcr.io/because-of-you/charts/traefik \
 ```yaml
 traefik:
   deployment:
-    kind: DaemonSet
+    kind: Deployment
+    replicas: 1
   service:
     spec:
       type: LoadBalancer
-      externalTrafficPolicy: Local
+      externalTrafficPolicy: Cluster
 ```
 
 Chart 默认配置在：
@@ -57,6 +58,16 @@ environments/dev/traefik/values.yaml
 
 Traefik 保持部署在独立的 `traefik` 命名空间，不与 `infra` 中的数据服务混放。这样可以隔离
 入口控制器的 RBAC、凭据、证书状态和故障边界。
+
+dev 使用单副本 Deployment 和 LoadBalancer Service，由 K3s ServiceLB 提供节点入口。
+`externalTrafficPolicy: Cluster` 允许没有 Traefik Pod 的节点转发到该副本，可能无法保留
+客户端源 IP，并会产生跨节点流量。当前没有固定调度节点；如需让 Traefik 始终与业务同机，
+应在确认节点名称后配置 nodeSelector。单副本在节点故障或切换时会中断入口服务。
+
+从旧的 hostPort DaemonSet 切换时，旧 Pod 和 ServiceLB 会争用节点端口，迁移可能短暂中断；
+需检查旧 Pod 已退出、svclb Pod 和 Traefik 新 Pod 已就绪，并验证 TCP 80/443/1024 和
+UDP 443。Chart 43.2.0 要求 Kubernetes 1.30 或更高版本；部署流水线会先更新 Traefik CRD，
+并等待镜像同步完成。若集群启用了 Gateway API，还需按上游迁移说明检查其 CRD 版本。
 
 ## TLS 证书
 

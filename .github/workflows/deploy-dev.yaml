@@ -851,6 +851,33 @@ jobs:
           helm repo update
           helm dependency update charts/authelia
 
+      - name: Login to Aliyun ACR for Traefik image verification
+        if: matrix.component == 'traefik'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ vars.ALIYUN_ACR_REGISTRY }}
+          username: ${{ vars.ALIYUN_ACR_USERNAME }}
+          password: ${{ secrets.ALIYUN_ACR_PASSWORD }}
+
+      - name: Wait for Traefik image synchronization
+        if: matrix.component == 'traefik'
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(ruby .github/scripts/build-image-matrix.rb images/traefik/images.yaml \
+            | jq -er '.include[] | select(.name == "proxy") | .destination')"
+          for ((attempt = 1; attempt <= 50; attempt++)); do
+            if docker manifest inspect "$image" >/dev/null 2>&1; then
+              exit 0
+            fi
+            if (( attempt == 50 )); then
+              echo "Traefik image was not published by sync-images: $image" >&2
+              exit 1
+            fi
+            echo "Waiting for Traefik image synchronization ($attempt/50)"
+            sleep 30
+          done
+
       - name: Upgrade Traefik CRDs
         if: matrix.component == 'traefik'
         shell: bash

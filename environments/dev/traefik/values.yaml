@@ -2,24 +2,16 @@ traefik:
   image:
     registry: registry.cn-shenzhen.aliyuncs.com
     repository: gravitation/traefik
-    tag: v3.7.16
+    tag: v3.8.1
 
   deployment:
-    kind: DaemonSet
-
-  # hostPort cannot use a surge pod on the same node because the old pod still
-  # owns 80/443/1024. Replace one pod at a time by deleting the old pod first.
-  updateStrategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 1
-      maxSurge: 0
+    kind: Deployment
+    replicas: 1
 
   service:
     spec:
-      # All public ports are bound directly by the Traefik DaemonSet below.
-      # Keep the Kubernetes Service internal so k3s ServiceLB is not involved.
-      type: ClusterIP
+      type: LoadBalancer
+      externalTrafficPolicy: Cluster
 
   tolerations:
     - key: node.kubernetes.io/unschedulable
@@ -29,7 +21,6 @@ traefik:
   ports:
     gravitation:
       port: 1024
-      hostPort: 1024
       expose:
         default: true
       exposedPort: 1024
@@ -44,12 +35,10 @@ traefik:
         aliasHeadersStrategy: delete
 
     web:
-      hostPort: 80
       http:
         aliasHeadersStrategy: delete
 
     websecure:
-      hostPort: 443
       http3:
         enabled: true
         advertisedPort: 443
