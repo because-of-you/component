@@ -13,11 +13,6 @@ traefik:
       type: LoadBalancer
       externalTrafficPolicy: Cluster
 
-  tolerations:
-    - key: node.kubernetes.io/unschedulable
-      operator: Exists
-      effect: NoSchedule
-
   ports:
     gravitation:
       port: 1024
