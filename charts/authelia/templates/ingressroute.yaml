@@ -12,7 +12,7 @@ spec:
     - kind: Rule
       match: >-
         Host(`{{ required "autheliaIngress.host is required" .Values.autheliaIngress.host }}`) &&
-        PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/groups)|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)
+        PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/(groups|service-tokens(/[0-9]+/revoke)?))|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)
       services:
         - name: {{ .Values.autheliaIngress.wechatService.name | quote }}
           port: {{ .Values.autheliaIngress.wechatService.port }}

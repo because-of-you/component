@@ -27,6 +27,21 @@ authelia:
         memory: 256Mi
 
   configMap:
+    server:
+      endpoints:
+        automatic_authz_implementations: []
+        authz:
+          forward-auth:
+            implementation: ForwardAuth
+            authn_strategies:
+              - name: HeaderAuthorization
+                schemes:
+                  - Bearer
+              - name: HeaderProxyAuthorization
+                schemes:
+                  - Basic
+              - name: CookieSession
+
     access_control:
       default_policy: deny
       rules:

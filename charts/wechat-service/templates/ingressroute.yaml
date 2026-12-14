@@ -10,7 +10,7 @@ spec:
     - kind: Rule
       match: >-
         Host(`{{ . }}`) &&
-        PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/groups)|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)
+        PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/(groups|service-tokens(/[0-9]+/revoke)?))|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)
       services:
         - name: wechat-service
           port: 8080

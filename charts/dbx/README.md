@@ -33,8 +33,25 @@ config:
 dev 同时启用 NetworkPolicy，仅允许 `traefik` 命名空间访问 DBX Web 端口，避免集群内其他 Pod 通过 ClusterIP
 绕过 Authelia。该策略不限制 DBX 的出站数据库连接。
 
-当前 Authelia 规则只允许 微信用户目录的 `admin` 组访问。Authelia 只负责入口授权；DBX 不会依据
+当前 Authelia 规则允许 `admin` 和 `dbx_mcp` 组访问。Authelia 只负责入口授权；DBX 不会依据
 `Remote-User` 或 `Remote-Groups` 提供多用户 RBAC。需要保证数据库只读时，必须让 DBX 使用数据库原生只读账号。
+
+### Codex 使用服务令牌
+
+发布支持服务令牌的 WeChat 服务、小程序和 Authelia 镜像后，在小程序的「我的 → 服务令牌」创建令牌，组名填写 `dbx_mcp`。
+通过本地进程环境提供 `DBX_WEB_HEADERS`，值为 `{"Authorization":"Bearer <服务令牌>"}`，并在 Codex 中配置 DBX 的 stdio Web 模式。
+
+```toml
+[mcp_servers.dbx-web]
+command = "dbx-mcp-server"
+env_vars = ["DBX_WEB_HEADERS"]
+
+[mcp_servers.dbx-web.env]
+DBX_WEB_URL = "https://db.acitrus.cn"
+DBX_MCP_ALLOW_WRITES = "0"
+```
+
+如果使用 DBX Desktop 安装的原生 MCP，可将 `command` 改为该 `dbx-mcp` 的绝对路径。令牌适用的域名和路径由 Authelia 组规则决定。
 
 ## 渲染与部署
 

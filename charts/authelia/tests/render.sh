@@ -77,7 +77,14 @@ grep -Fq 'name: "postgresql-auth"' "$rendered"
 grep -Fq 'key: "postgres-password"' "$rendered"
 grep -Fq 'kind: IngressRoute' "$rendered"
 grep -Fq 'Host(`auth.acitrus.cn`)' "$rendered"
-grep -Fq 'PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/groups)|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)' "$rendered"
+wechat_api_match='PathRegexp(`^/api/(wechat/(login|user|logout|profile|admin/(groups|service-tokens(/[0-9]+/revoke)?))|qr-login/(challenge|scan|complete|reject)|attendance(/.*)?)$`)'
+grep -Fq "$wechat_api_match" "$rendered"
+helm template wechat-service "$repo_root/charts/wechat-service" --namespace infra \
+  --set ingressRoute.host=auth.acitrus.cn | grep -F "$wechat_api_match" >/dev/null
+grep -F 'HeaderAuthorization' "$rendered" >/dev/null
+grep -F 'HeaderProxyAuthorization' "$rendered" >/dev/null
+grep -F 'CookieSession' "$rendered" >/dev/null
+grep -F 'Bearer' "$rendered" >/dev/null
 grep -Fq 'name: "wechat-service"' "$rendered"
 grep -Fq 'name: default' "$rendered"
 grep -Fq 'namespace: traefik' "$rendered"
