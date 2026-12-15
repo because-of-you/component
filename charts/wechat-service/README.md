@@ -15,11 +15,11 @@ kubectl -n infra logs -f job/wechat-holiday-sync-first
 
 ## 流水线
 
-`wechat-auth-miniapp` 的 `codex/wechat-qr-auth` 分支在 `server/` 变化后运行 MySQL 8.0 测试，并发布 `ghcr.io/because-of-you/wechat-auth-miniapp:sha-<commit>` 和 `:wechat-dev`。
+`wechat-auth-miniapp` 的 `main` 分支在 `server/` 变化后运行 MySQL 8.0 测试，并发布 `ghcr.io/because-of-you/wechat-auth-miniapp:sha-<commit>` 和 `:wechat-dev`。
 
 `component` 的 `Sync Images` 根据 `images/wechat-service/images.yaml` 将镜像同步到阿里云 ACR。如果 GHCR 包是私有的，在包设置里给 `component` 的 Actions 授予读取访问权。
 
-发布新镜像时，在 `component/dev` 运行 `Sync Images`，将 `component` 填为 `wechat-service`。同步完成后，单独运行 `Deploy Dev` 并选择 `wechat-service`。Chart 变更也会触发 `Deploy Dev`。部署从 ACR 查找已同步的镜像，并通过 Helmfile 按镜像 digest 更新 `infra` 的 Deployment。
+升级时，将镜像清单的源和目标标签以及 Chart 默认标签更新为同一个 `sha-<commit>`，可以与从该提交构建的小程序配套发布。将改动推送到 `component/dev` 后，`Sync Images` 同步镜像，`Deploy Dev` 等待对应 ACR 标签可用，再通过 Helmfile 按镜像 digest 更新 `infra` 的 Deployment 和 CronJob。也可以在 `dev` 上依次手动运行两个工作流，选择 `wechat-service`。
 
 流水线向 Kubernetes 提交 Deployment，Pod 通过 `secretKeyRef` 从集群中已有的 `infra/wechat-service-secrets` 取得数据库和微信凭据。GitHub Actions 无需获取这个 Secret 的内容，继续使用现有的 ACR 和 Kubernetes 连接配置。
 
