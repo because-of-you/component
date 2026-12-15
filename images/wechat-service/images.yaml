@@ -2,5 +2,5 @@ component: wechat-service
 
 images:
   - name: application
-    source: ghcr.io/because-of-you/wechat-auth-miniapp:sha-49105962a1485dfa9aa77183731b295be6a930d4
-    destination: registry.cn-shenzhen.aliyuncs.com/gravitation/wechat-service:sha-49105962a1485dfa9aa77183731b295be6a930d4
+    source: ghcr.io/because-of-you/wechat-auth-miniapp:sha-2faab4fec78208b1d7d2d974710763006b7e6646
+    destination: registry.cn-shenzhen.aliyuncs.com/gravitation/wechat-service:sha-2faab4fec78208b1d7d2d974710763006b7e6646

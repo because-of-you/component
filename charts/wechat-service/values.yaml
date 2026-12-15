@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: registry.cn-shenzhen.aliyuncs.com/gravitation/wechat-service
-  tag: sha-49105962a1485dfa9aa77183731b295be6a930d4
+  tag: sha-2faab4fec78208b1d7d2d974710763006b7e6646
   digest: ""
   pullPolicy: IfNotPresent
   pullSecrets: []
