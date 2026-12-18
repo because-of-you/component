@@ -3,6 +3,32 @@
 {{- $host := required "externalHttpRoutes[].host is required" .host }}
 {{- $address := required "externalHttpRoutes[].address is required" .address }}
 {{- $port := required "externalHttpRoutes[].port is required" .port }}
+{{- $match := printf "Host(`%s`)" $host }}
+{{- if hasKey . "endpoint" }}
+{{- $endpoint := required "externalHttpRoutes[].endpoint must specify a route" .endpoint }}
+{{- $path := required "externalHttpRoutes[].endpoint.path is required" $endpoint.path }}
+{{- $method := required "externalHttpRoutes[].endpoint.method is required" $endpoint.method }}
+{{- $match = printf "%s && Path(`%s`) && Method(`%s`)" $match $path $method }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ printf "%s-path" $name | quote }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replacePath:
+    path: {{ required "externalHttpRoutes[].endpoint.upstreamPath is required" $endpoint.upstreamPath | quote }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ printf "%s-host" $name | quote }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  headers:
+    customRequestHeaders:
+      Host: {{ required "externalHttpRoutes[].endpoint.upstreamHost is required" $endpoint.upstreamHost | quote }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -42,7 +68,12 @@ spec:
     - websecure
   routes:
     - kind: Rule
-      match: {{ printf "Host(`%s`)" $host | quote }}
+      match: {{ $match | quote }}
+      {{- if hasKey . "endpoint" }}
+      middlewares:
+        - name: {{ printf "%s-path" $name | quote }}
+        - name: {{ printf "%s-host" $name | quote }}
+      {{- end }}
       services:
         - name: {{ $name | quote }}
           port: {{ $port }}

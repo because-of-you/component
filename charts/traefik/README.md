@@ -92,8 +92,12 @@ externalHttpRoutes:
 Chart 为每项创建无 selector 的 Service、EndpointSlice 和 HTTPS IngressRoute。
 Traefik 终止 TLS，并以 HTTP 转发至指定 IPv4 地址和端口。域名需指向 Traefik，
 Traefik Pod 必须能访问后端；路由不附加认证，外部可达时由后端自行控制访问。
-提交 dev 配置后，现有 Traefik 部署流水线会应用变更；移除对应条目并再次部署，
-Helm 会删除该条目的三个资源。每项的 name 必须在 Traefik 命名空间内唯一。
+默认按整个域名转发。只开放单个接口时，在条目下设置 `endpoint`，
+用 `method` 和 `path` 精确匹配请求。Chart 会创建两个 Middleware，
+将请求路径和 Host 分别改写为 `upstreamPath` 和 `upstreamHost`，保留查询参数和认证头。
+
+每项的 name 必须在 Traefik 命名空间内唯一。推送到 dev 后，现有 Traefik 部署流水线会应用变更。
+移除对应条目并再次部署，Helm 会删除该条目的资源。
 
 ## 本地调试
 

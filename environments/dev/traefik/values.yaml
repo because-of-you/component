@@ -1,3 +1,14 @@
+externalHttpRoutes:
+  - name: coolify-deploy
+    host: api.acitrus.cn
+    address: 192.168.0.110
+    port: 80
+    endpoint:
+      method: POST
+      path: /coolify/api/v1/deploy
+      upstreamHost: coolify.192.168.0.110.sslip.io
+      upstreamPath: /api/v1/deploy
+
 traefik:
   image:
     registry: registry.cn-shenzhen.aliyuncs.com
