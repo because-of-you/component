@@ -10,6 +10,7 @@
     "persistence",
     "networkPolicy",
     "config",
+    "mcp",
     "probes"
   ],
   "properties": {
@@ -124,6 +125,31 @@
       },
       "additionalProperties": false
     },
+    "mcp": {
+      "type": "object",
+      "required": ["http"],
+      "properties": {
+        "http": {
+          "type": "object",
+          "required": ["enabled", "tokenSecretName", "tokenSecretKey", "allowedHosts", "allowedOrigins"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "tokenSecretName": {"type": "string"},
+            "tokenSecretKey": {"type": "string"},
+            "allowedHosts": {
+              "type": "array",
+              "items": {"type": "string", "minLength": 1, "pattern": "^[^,\\s]+$"}
+            },
+            "allowedOrigins": {
+              "type": "array",
+              "items": {"type": "string", "minLength": 1, "pattern": "^[^,\\s]+$"}
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "extraEnv": {"type": "array"},
     "resources": {"type": "object"},
     "probes": {
@@ -153,6 +179,34 @@
               "host": {"minLength": 1},
               "entryPoints": {"minItems": 1},
               "middlewares": {"minItems": 1}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mcp": {
+            "properties": {
+              "http": {
+                "properties": {"enabled": {"const": true}}
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "mcp": {
+            "properties": {
+              "http": {
+                "properties": {
+                  "tokenSecretName": {"minLength": 1},
+                  "tokenSecretKey": {"minLength": 1},
+                  "allowedHosts": {"minItems": 1}
+                }
+              }
             }
           }
         }

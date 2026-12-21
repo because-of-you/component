@@ -816,6 +816,26 @@ jobs:
             --dry-run=client -o yaml \
             | bash .github/scripts/kubectl-apply-retry.sh
 
+      - name: Sync DBX MCP token
+        if: matrix.component == 'dbx'
+        shell: bash
+        env:
+          DBX_WEB_MCP_TOKEN: ${{ secrets.DBX_WEB_MCP_TOKEN }}
+        run: |
+          test -n "$DBX_WEB_MCP_TOKEN"
+          if [[ "$DBX_WEB_MCP_TOKEN" =~ [[:space:]] ]]; then
+            echo 'DBX_WEB_MCP_TOKEN must not contain whitespace' >&2
+            exit 1
+          fi
+          umask 077
+          credentials_dir="$(mktemp -d)"
+          trap 'rm -rf "$credentials_dir"' EXIT
+          printf '%s' "$DBX_WEB_MCP_TOKEN" > "$credentials_dir/web-mcp-token"
+          kubectl -n app create secret generic dbx-secrets \
+            --from-file=web-mcp-token="$credentials_dir/web-mcp-token" \
+            --dry-run=client -o yaml \
+            | bash .github/scripts/kubectl-apply-retry.sh
+
       - name: Build cert-manager dependencies
         if: matrix.component == 'cert-manager'
         shell: bash
@@ -942,6 +962,13 @@ jobs:
         run: |
           kubectl -n infra rollout restart deployment/authelia
           kubectl -n infra rollout status deployment/authelia --timeout=300s
+
+      - name: Restart DBX after deployment
+        if: matrix.component == 'dbx'
+        shell: bash
+        run: |
+          kubectl -n app rollout restart deployment/dbx
+          kubectl -n app rollout status deployment/dbx --timeout=300s
 
       - name: Restart RustFS after deployment
         if: matrix.component == 'rustfs'

@@ -66,6 +66,14 @@ config:
   publicBasePath: ""
   timezone: Asia/Shanghai
 
+mcp:
+  http:
+    enabled: false
+    tokenSecretName: ""
+    tokenSecretKey: ""
+    allowedHosts: []
+    allowedOrigins: []
+
 extraEnv: []
 
 resources:

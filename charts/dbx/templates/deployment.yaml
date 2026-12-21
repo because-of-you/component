@@ -75,6 +75,21 @@ spec:
             - name: DBX_PUBLIC_BASE_PATH
               value: {{ .Values.config.publicBasePath | quote }}
             {{- end }}
+            {{- with .Values.mcp.http }}
+            {{- if .enabled }}
+            - name: DBX_WEB_MCP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "mcp.http.tokenSecretName is required when mcp.http.enabled is true" .tokenSecretName | quote }}
+                  key: {{ required "mcp.http.tokenSecretKey is required when mcp.http.enabled is true" .tokenSecretKey | quote }}
+            - name: DBX_WEB_MCP_ALLOWED_HOSTS
+              value: {{ required "mcp.http.allowedHosts is required when mcp.http.enabled is true" (join "," .allowedHosts) | quote }}
+            {{- with .allowedOrigins }}
+            - name: DBX_WEB_MCP_ALLOWED_ORIGINS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

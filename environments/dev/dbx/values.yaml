@@ -5,6 +5,14 @@ image:
 config:
   disablePassword: true
 
+mcp:
+  http:
+    enabled: true
+    tokenSecretName: dbx-secrets
+    tokenSecretKey: web-mcp-token
+    allowedHosts:
+      - db.acitrus.cn
+
 ingressRoute:
   enabled: true
   host: db.acitrus.cn
