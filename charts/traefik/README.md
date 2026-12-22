@@ -95,6 +95,8 @@ Traefik Pod 必须能访问后端；路由不附加认证，外部可达时由�
 默认按整个域名转发。只开放单个接口时，在条目下设置 `endpoint`，
 用 `method` 和 `path` 精确匹配请求。Chart 会创建两个 Middleware，
 将请求路径和 Host 分别改写为 `upstreamPath` 和 `upstreamHost`，保留查询参数和认证头。
+如果后端按 Host 区分站点，也可以在整域名转发的条目下设置 `upstreamHost`，
+将转发时的 Host 改写为指定值。
 
 每项的 name 必须在 Traefik 命名空间内唯一。推送到 dev 后，现有 Traefik 部署流水线会应用变更。
 移除对应条目并再次部署，Helm 会删除该条目的资源。

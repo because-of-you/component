@@ -28,6 +28,17 @@ spec:
   headers:
     customRequestHeaders:
       Host: {{ required "externalHttpRoutes[].endpoint.upstreamHost is required" $endpoint.upstreamHost | quote }}
+{{- else if hasKey . "upstreamHost" }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ printf "%s-host" $name | quote }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  headers:
+    customRequestHeaders:
+      Host: {{ required "externalHttpRoutes[].upstreamHost must not be empty" .upstreamHost | quote }}
 {{- end }}
 ---
 apiVersion: v1
@@ -72,6 +83,9 @@ spec:
       {{- if hasKey . "endpoint" }}
       middlewares:
         - name: {{ printf "%s-path" $name | quote }}
+        - name: {{ printf "%s-host" $name | quote }}
+      {{- else if hasKey . "upstreamHost" }}
+      middlewares:
         - name: {{ printf "%s-host" $name | quote }}
       {{- end }}
       services:
