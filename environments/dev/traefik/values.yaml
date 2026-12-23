@@ -8,11 +8,6 @@ externalHttpRoutes:
       path: /coolify/api/v1/deploy
       upstreamHost: coolify.192.168.0.110.sslip.io
       upstreamPath: /api/v1/deploy
-  - name: pyrl
-    host: pyrl.acitrus.cn
-    address: 192.168.0.112
-    port: 80
-    upstreamHost: pyrl.192.168.0.112.sslip.io
 
 traefik:
   image:
