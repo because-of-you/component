@@ -10,7 +10,7 @@ strategy:
 
 image:
   repository: ghcr.io/because-of-you/claude-code-hub
-  tag: codex-authelia-oidc-87bc480
+  tag: codex-authelia-oidc-67c6893
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
